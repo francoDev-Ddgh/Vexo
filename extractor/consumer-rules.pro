@@ -1,0 +1,3 @@
+-dontwarn org.schabi.newpipe.extractor.**
+-dontwarn org.jsoup.**
+-dontwarn com.grack.nanojson.**
