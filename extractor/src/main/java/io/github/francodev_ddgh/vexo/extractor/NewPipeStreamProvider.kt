@@ -73,27 +73,45 @@ class NewPipeStreamProvider(
     }
 
     override suspend fun channel(channelUrl: String, pageToken: String?): ChannelPage {
-        val extractor = service.getChannelExtractor(channelUrl)
-        val page = withContext(ioDispatcher) {
-            extractor.fetchPage()
-            if (pageToken.isNullOrBlank()) {
-                extractor.initialPage
-            } else {
-                extractor.getPage(pageToken.toPage())
+        val channelExtractor = service.getChannelExtractor(channelUrl)
+        withContext(ioDispatcher) { channelExtractor.fetchPage() }
+
+        val channel = ChannelSummary(
+            id = channelIdFromUrl(channelExtractor.url).ifBlank { channelExtractor.id },
+            name = channelExtractor.name,
+            url = channelExtractor.url,
+            avatarUrl = channelExtractor.avatars.bestUrl(),
+            description = channelExtractor.description,
+            subscriberCount = channelExtractor.subscriberCount.takeIf { it >= 0 },
+        )
+
+        val videosTab = runCatching {
+            channelExtractor.tabs.firstOrNull { tab ->
+                tab.contentFilters.any { it.equals("videos", ignoreCase = true) }
+            } ?: channelExtractor.tabs.firstOrNull()
+        }.getOrNull()
+
+        val page = if (videosTab == null) {
+            null
+        } else {
+            withContext(ioDispatcher) {
+                val tabExtractor = service.getChannelTabExtractor(videosTab)
+                tabExtractor.fetchPage()
+                if (pageToken.isNullOrBlank()) {
+                    tabExtractor.initialPage
+                } else {
+                    tabExtractor.getPage(pageToken.toPage())
+                }
             }
         }
-        val channel = ChannelSummary(
-            id = channelIdFromUrl(extractor.url).ifBlank { extractor.id },
-            name = extractor.name,
-            url = extractor.url,
-            avatarUrl = extractor.avatars.bestUrl(),
-            description = extractor.description,
-            subscriberCount = extractor.subscriberCount.takeIf { it >= 0 },
-        )
+
         return ChannelPage(
             channel = channel,
-            videos = page.items.filterIsInstance<StreamInfoItem>().map { it.toSummary() },
-            nextPageToken = page.nextPage?.toToken(),
+            videos = page?.items
+                ?.filterIsInstance<StreamInfoItem>()
+                ?.map { it.toSummary() }
+                .orEmpty(),
+            nextPageToken = page?.nextPage?.toToken(),
         )
     }
 
