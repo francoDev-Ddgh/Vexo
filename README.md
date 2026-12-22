@@ -18,9 +18,16 @@ Incluido:
 - Pantallas de canal y suscripción local.
 - Reproducción con Media3, selección de calidad, pista de audio e idioma, velocidad
   0.25x–2x, cola, autoplay, precarga del siguiente elemento, solo audio y reproducción en
-  segundo plano con la pantalla apagada.
+  segundo plano con la pantalla apagada, notificación y controles en pantalla de bloqueo.
 - Picture-in-Picture: automático en Android 12+ y por `onUserLeaveHint` en Android 9–11.
-- Historial, likes, dislikes, suscripciones y búsquedas recientes en una única base Room.
+- Feed mixto de tendencias, suscripciones y relacionados con el historial, sin repetidos,
+  con carga continua, pull-to-refresh y estados de carga/error.
+- Historial, likes, dislikes, suscripciones, guardados, listas locales y búsquedas recientes en
+  una única base Room.
+- Biblioteca inspirada en la pestaña “Tú”: carrusel de historial, accesos a likes, dislikes,
+  listas y guardados.
+- Ajustes divididos en Apariencia, Reproducción, Privacidad, Respaldos, Cuenta, Actualizaciones
+  y Acerca de.
 - Importación de suscripciones desde el CSV de Google Takeout.
 - Exportación/importación independiente por lista en JSON versionado.
 - Modo incógnito centralizado y honesto: es local.
