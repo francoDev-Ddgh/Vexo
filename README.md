@@ -55,7 +55,7 @@ Requisitos:
 
 - JDK 17
 - Android SDK 35
-- Gradle 8.14.3 (Kotlin 2.5 requiere al menos Gradle 8.14; AGP 8.9.1 se mantiene en la serie 8.x)
+- Gradle 8.14.3 (Kotlin 2.5 y KSP requieren una versión reciente; AGP 8.13.2 se mantiene en la serie 8.x)
 
 Con `minSdk = 28`, NewPipe Extractor requiere *core library desugaring*; el módulo
 `:app` ya activa `desugar_jdk_libs_nio` en `build.gradle.kts`.
