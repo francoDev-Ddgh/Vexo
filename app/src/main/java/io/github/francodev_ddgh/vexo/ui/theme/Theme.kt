@@ -39,6 +39,13 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFF4F6FA),
     surfaceVariant = VexoSurfaceVariantDark,
     onSurfaceVariant = Color(0xFFB8BEC9),
+    surfaceDim = Color(0xFF07080A),
+    surfaceBright = Color(0xFF23262E),
+    surfaceContainerLowest = Color(0xFF050608),
+    surfaceContainerLow = Color(0xFF0C0E12),
+    surfaceContainer = VexoSurfaceDark,
+    surfaceContainerHigh = Color(0xFF15181E),
+    surfaceContainerHighest = VexoSurfaceVariantDark,
     outline = Color(0xFF2A2E38),
     error = VexoError,
     onError = Color(0xFF3A0000),
@@ -56,16 +63,23 @@ private val LightColors = lightColorScheme(
     onSurface = Color(0xFF111318),
     surfaceVariant = Color(0xFFE6EAF2),
     onSurfaceVariant = Color(0xFF444A55),
+    surfaceDim = Color(0xFFD9DCE3),
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F8FC),
+    surfaceContainer = VexoSurfaceLight,
+    surfaceContainerHigh = Color(0xFFECEFF6),
+    surfaceContainerHighest = Color(0xFFE6EAF2),
     outline = Color(0xFFC5CAD4),
     error = VexoErrorLight,
 )
 
 private val VexoShapes = Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
     large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
 )
 
 @Suppress("DEPRECATION")

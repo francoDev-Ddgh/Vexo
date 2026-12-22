@@ -95,7 +95,7 @@ fun MiniPlayer(
                     contentDescription = null,
                     modifier = Modifier
                         .size(width = 56.dp, height = 38.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(14.dp)),
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {

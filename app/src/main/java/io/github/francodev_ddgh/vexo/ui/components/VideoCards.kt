@@ -45,7 +45,7 @@ fun VideoCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             val durationMs = video.durationMs
@@ -60,7 +60,7 @@ fun VideoCard(
                         .align(Alignment.BottomEnd)
                         .padding(8.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         text = formatDuration(durationMs),
@@ -110,7 +110,7 @@ fun VideoListItem(
             modifier = Modifier
                 .width(132.dp)
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             val durationMs = video.durationMs

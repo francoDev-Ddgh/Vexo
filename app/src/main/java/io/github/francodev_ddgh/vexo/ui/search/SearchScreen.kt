@@ -312,7 +312,7 @@ private fun PlaylistRow(playlist: PlaylistSummary) {
             modifier = Modifier
                 .width(112.dp)
                 .height(63.dp)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(14.dp)),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

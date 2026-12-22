@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -242,6 +243,7 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(section?.title ?: "Ajustes") },
+            windowInsets = WindowInsets(0, 0, 0, 0),
             navigationIcon = {
                 IconButton(onClick = { if (section != null) section = null else onBack() }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver")
@@ -372,7 +374,7 @@ private fun SettingsHome(onSectionClick: (SettingsSection) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onSectionClick(item) },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 Row(
