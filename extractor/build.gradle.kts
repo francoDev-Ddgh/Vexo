@@ -27,6 +27,6 @@ kotlin {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.okhttp)
-    implementation(libs.newpipe.extractor)
+    api(libs.okhttp)
+    api(libs.newpipe.extractor)
 }

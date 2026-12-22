@@ -48,12 +48,13 @@ fun VideoCard(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
+            val durationMs = video.durationMs
             VexoAsyncImage(
                 url = video.thumbnailUrl,
                 contentDescription = video.title,
                 modifier = Modifier.matchParentSize(),
             )
-            if (video.durationMs != null && video.durationMs > 0) {
+            if (durationMs != null && durationMs > 0) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -62,7 +63,7 @@ fun VideoCard(
                     shape = RoundedCornerShape(6.dp),
                 ) {
                     Text(
-                        text = formatDuration(video.durationMs),
+                        text = formatDuration(durationMs),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
@@ -112,14 +113,15 @@ fun VideoListItem(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
+            val durationMs = video.durationMs
             VexoAsyncImage(
                 url = video.thumbnailUrl,
                 contentDescription = video.title,
                 modifier = Modifier.matchParentSize(),
             )
-            if (video.durationMs != null && video.durationMs > 0) {
+            if (durationMs != null && durationMs > 0) {
                 Text(
-                    text = formatDuration(video.durationMs),
+                    text = formatDuration(durationMs),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
