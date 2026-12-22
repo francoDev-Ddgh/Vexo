@@ -23,10 +23,8 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,7 +87,6 @@ fun PlayerScreen(
     val controller = if (playback.connected) connection.mediaController else null
 
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
-    var screenOffInfo by remember { mutableStateOf(false) }
     var autoplay by remember { mutableStateOf(container.playbackPreferences.autoplay) }
     var audioOnly by remember { mutableStateOf(container.playbackPreferences.audioOnly) }
 
@@ -227,11 +224,6 @@ fun PlayerScreen(
                         leadingIcon = { Icon(Icons.Outlined.Headphones, contentDescription = null) },
                     )
                     AssistChip(
-                        onClick = { screenOffInfo = true },
-                        label = { Text("Pantalla apagada") },
-                        leadingIcon = { Icon(Icons.Outlined.ScreenLockPortrait, contentDescription = null) },
-                    )
-                    AssistChip(
                         onClick = onEnterPictureInPicture,
                         enabled = !audioOnly,
                         label = { Text("PIP") },
@@ -289,22 +281,6 @@ fun PlayerScreen(
             connection = connection,
             viewModel = viewModel,
             onDismiss = { sheet = null },
-        )
-    }
-
-    if (screenOffInfo) {
-        AlertDialog(
-            onDismissRequest = { screenOffInfo = false },
-            title = { Text("Pantalla apagada") },
-            text = {
-                Text(
-                    "La reproducción continúa en segundo plano con una notificación multimedia. " +
-                        "Puedes apagar la pantalla sin detener el audio o el video.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { screenOffInfo = false }) { Text("Entendido") }
-            },
         )
     }
 }

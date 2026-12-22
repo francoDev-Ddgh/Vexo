@@ -2,6 +2,7 @@ package io.github.francodev_ddgh.vexo.player
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.app.PendingIntent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -105,7 +106,20 @@ class VexoPlayerService : MediaSessionService() {
                 addListener(playerListener)
             }
 
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaSession.Builder(this, player)
+            .apply {
+                packageManager.getLaunchIntentForPackage(packageName)?.let { launchIntent ->
+                    setSessionActivity(
+                        PendingIntent.getActivity(
+                            this@VexoPlayerService,
+                            0,
+                            launchIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        ),
+                    )
+                }
+            }
+            .build()
         preferences.register(preferenceListener)
         applyAudioOnly()
     }
