@@ -2,7 +2,13 @@ package io.github.francodev_ddgh.vexo.ui.player
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,14 +56,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -73,6 +84,8 @@ import io.github.francodev_ddgh.vexo.ui.components.VexoAsyncImage
 import io.github.francodev_ddgh.vexo.ui.components.VideoCard
 import io.github.francodev_ddgh.vexo.ui.util.formatCount
 import io.github.francodev_ddgh.vexo.ui.util.formatPosition
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private enum class PlayerSheet { QUALITY, LANGUAGE, SPEED, QUEUE }
 
@@ -102,30 +115,68 @@ fun PlayerScreen(
     var audioOnly by remember { mutableStateOf(container.playbackPreferences.audioOnly) }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dragOffset = remember { Animatable(0f) }
+    val maxDragPx = with(density) { 220.dp.toPx() }
+    val thresholdPx = with(density) { 110.dp.toPx() }
+    val dragState = rememberDraggableState { delta ->
+        scope.launch {
+            dragOffset.snapTo((dragOffset.value + delta).coerceIn(0f, maxDragPx))
+        }
+    }
 
     BackHandler(enabled = fullscreen) { fullscreen = false }
 
     Column(Modifier.fillMaxSize()) {
-        PlayerVideoArea(
-            controller = controller,
-            playback = playback,
-            title = state.details?.title,
-            durationMs = state.details?.durationMs ?: 0L,
-            loading = state.loading || !playback.connected,
-            onBack = { if (fullscreen) fullscreen = false else onBack() },
-            onEnterPictureInPicture = onEnterPictureInPicture,
-            onTogglePlayPause = connection::togglePlayPause,
-            onSeek = connection::seekTo,
-            onSeekBy = connection::seekBy,
-            onPrevious = connection::skipPrevious,
-            onNext = connection::skipNext,
-            onQualityClick = { sheet = PlayerSheet.QUALITY },
-            onLanguageClick = { sheet = PlayerSheet.LANGUAGE },
-            onSpeedClick = { sheet = PlayerSheet.SPEED },
-            onQueueClick = { sheet = PlayerSheet.QUEUE },
-            fullscreen = fullscreen,
-            onToggleFullscreen = { fullscreen = !fullscreen },
-        )
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+                .graphicsLayer {
+                    val progress = (dragOffset.value / thresholdPx).coerceIn(0f, 1f)
+                    scaleX = 1f - 0.22f * progress
+                    scaleY = 1f - 0.22f * progress
+                    alpha = 1f - 0.35f * progress
+                }
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Vertical,
+                    onDragStopped = {
+                        if (dragOffset.value > thresholdPx) {
+                            dragOffset.animateTo(maxDragPx, tween(160))
+                            if (fullscreen) {
+                                fullscreen = false
+                                dragOffset.snapTo(0f)
+                            } else {
+                                onBack()
+                            }
+                        } else {
+                            dragOffset.animateTo(0f, spring())
+                        }
+                    },
+                ),
+        ) {
+            PlayerVideoArea(
+                controller = controller,
+                playback = playback,
+                title = state.details?.title,
+                durationMs = state.details?.durationMs ?: 0L,
+                loading = state.loading || !playback.connected,
+                onBack = { if (fullscreen) fullscreen = false else onBack() },
+                onEnterPictureInPicture = onEnterPictureInPicture,
+                onTogglePlayPause = connection::togglePlayPause,
+                onSeek = connection::seekTo,
+                onSeekBy = connection::seekBy,
+                onPrevious = connection::skipPrevious,
+                onNext = connection::skipNext,
+                onQualityClick = { sheet = PlayerSheet.QUALITY },
+                onLanguageClick = { sheet = PlayerSheet.LANGUAGE },
+                onSpeedClick = { sheet = PlayerSheet.SPEED },
+                onQueueClick = { sheet = PlayerSheet.QUEUE },
+                fullscreen = fullscreen,
+                onToggleFullscreen = { fullscreen = !fullscreen },
+            )
+        }
 
         if (!fullscreen) {
             LazyColumn(

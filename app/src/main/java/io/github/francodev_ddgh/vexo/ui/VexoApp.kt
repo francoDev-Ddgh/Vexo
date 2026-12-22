@@ -2,6 +2,11 @@ package io.github.francodev_ddgh.vexo.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,7 +107,11 @@ fun VexoApp(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Column {
-                if (playback.hasMedia && currentRoute != VexoRoutes.PLAYER) {
+                AnimatedVisibility(
+                    visible = playback.hasMedia && currentRoute != VexoRoutes.PLAYER,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
                     MiniPlayer(
                         state = playback,
                         onOpen = {

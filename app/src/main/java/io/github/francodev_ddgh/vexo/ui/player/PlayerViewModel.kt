@@ -96,7 +96,10 @@ class PlayerViewModel(
                     preferences.preferredHeight,
                     preferences.preferredAudioLanguage,
                 ) ?: error("Sin formatos reproducibles")
-                if (play) connection.playNow(resolved, startPositionMs = startPositionMs)
+                val alreadyCurrent = connection.state.value.mediaId == videoId
+                if (play && !alreadyCurrent) {
+                    connection.playNow(resolved, startPositionMs = startPositionMs)
+                }
                 val like = repository.findLike(videoId)
                 val dislike = repository.findDislike(videoId)
                 val saved = repository.findSaved(videoId)
