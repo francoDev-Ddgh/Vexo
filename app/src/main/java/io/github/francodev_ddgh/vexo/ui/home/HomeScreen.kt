@@ -1,26 +1,21 @@
 package io.github.francodev_ddgh.vexo.ui.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,33 +25,27 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.francodev_ddgh.vexo.di.AppContainer
 import io.github.francodev_ddgh.vexo.di.VexoViewModelFactory
-import io.github.francodev_ddgh.vexo.extractor.ChannelSummary
 import io.github.francodev_ddgh.vexo.extractor.VideoSummary
-import io.github.francodev_ddgh.vexo.ui.components.ChannelRow
 import io.github.francodev_ddgh.vexo.ui.components.EmptyState
 import io.github.francodev_ddgh.vexo.ui.components.ErrorRow
 import io.github.francodev_ddgh.vexo.ui.components.LoadingRow
-import io.github.francodev_ddgh.vexo.ui.components.SectionTitle
-import io.github.francodev_ddgh.vexo.ui.components.VexoAsyncImage
 import io.github.francodev_ddgh.vexo.ui.components.VideoCard
-import io.github.francodev_ddgh.vexo.ui.components.VideoListItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,8 +59,6 @@ fun HomeScreen(
     val viewModel: HomeViewModel = viewModel(factory = factory)
     val incognito by viewModel.incognito.collectAsState()
     val state by viewModel.state.collectAsState()
-    val subscriptions by viewModel.subscriptions.collectAsState(initial = emptyList())
-    val history by viewModel.history.collectAsState(initial = emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
@@ -89,9 +76,21 @@ fun HomeScreen(
             actions = {
                 IconButton(onClick = viewModel::toggleIncognito) {
                     Icon(
-                        imageVector = if (incognito) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        contentDescription = if (incognito) "Desactivar incógnito" else "Activar incógnito",
-                        tint = if (incognito) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        imageVector = if (incognito) {
+                            Icons.Outlined.VisibilityOff
+                        } else {
+                            Icons.Outlined.Visibility
+                        },
+                        contentDescription = if (incognito) {
+                            "Desactivar incógnito"
+                        } else {
+                            "Activar incógnito"
+                        },
+                        tint = if (incognito) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     )
                 }
                 IconButton(onClick = onSettingsClick) {
@@ -101,26 +100,27 @@ fun HomeScreen(
         )
 
         TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Suscripciones") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Inicio") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tendencias") })
         }
 
-        Box(Modifier.weight(1f)) {
+        PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.weight(1f),
+        ) {
             if (tab == 0) {
-                SubscriptionsTab(
-                    subscriptions = subscriptions,
-                    history = history,
-                    incognito = incognito,
-                    onChannelClick = onChannelClick,
+                FeedContent(
+                    state = state,
                     onVideoClick = onVideoClick,
+                    onLoadMore = viewModel::loadMore,
+                    onRetry = viewModel::refresh,
                 )
             } else {
-                TrendingTab(
-                    videos = state.trending,
-                    loading = state.loading,
-                    error = state.error,
+                TrendingContent(
+                    state = state,
                     onVideoClick = onVideoClick,
-                    onRetry = viewModel::refreshTrending,
+                    onRetry = viewModel::refresh,
                 )
             }
         }
@@ -128,105 +128,77 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SubscriptionsTab(
-    subscriptions: List<io.github.francodev_ddgh.vexo.data.db.entity.SubscriptionEntity>,
-    history: List<io.github.francodev_ddgh.vexo.data.db.entity.HistoryEntity>,
-    incognito: Boolean,
-    onChannelClick: (String) -> Unit,
+private fun FeedContent(
+    state: HomeUiState,
     onVideoClick: (VideoSummary) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
 ) {
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (subscriptions.isEmpty()) {
-            item {
-                EmptyState(
-                    title = "Sin suscripciones locales",
-                    body = "Suscríbete desde un canal o importa tus suscripciones de Google Takeout en Ajustes.",
-                )
+    when {
+        state.feedLoading && state.feed.isEmpty() -> LoadingRow()
+        state.feedError != null && state.feed.isEmpty() -> ErrorRow(state.feedError, onRetry)
+        state.feed.isEmpty() -> EmptyState(
+            title = "Sin recomendaciones",
+            body = "Desliza para actualizar o inténtalo de nuevo.",
+        )
+
+        else -> {
+            val listState = rememberLazyListState()
+            val shouldLoadMore by remember {
+                derivedStateOf {
+                    val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    lastVisible >= state.feed.size - 3
+                }
             }
-        } else {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(subscriptions, key = { it.channelId }) { subscription ->
-                        Column(
+            LaunchedEffect(shouldLoadMore, state.feed.size) {
+                if (shouldLoadMore) onLoadMore()
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                items(state.feed, key = { it.id }) { video ->
+                    VideoCard(video = video, onClick = { onVideoClick(video) })
+                }
+                if (state.loadingMore) {
+                    item {
+                        Row(
                             modifier = Modifier
-                                .width(68.dp)
-                                .clickable { onChannelClick(subscription.channelUrl) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.Center,
                         ) {
-                            VexoAsyncImage(
-                                url = subscription.avatarUrl,
-                                contentDescription = subscription.name,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = subscription.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                            )
+                            CircularProgressIndicator(Modifier.padding(8.dp))
                         }
                     }
                 }
             }
-            item { SectionTitle("Tus canales") }
-            items(subscriptions, key = { "row-${it.channelId}" }) { subscription ->
-                ChannelRow(
-                    channel = ChannelSummary(
-                        id = subscription.channelId,
-                        name = subscription.name,
-                        url = subscription.channelUrl,
-                        avatarUrl = subscription.avatarUrl,
-                    ),
-                    onClick = { onChannelClick(subscription.channelUrl) },
-                )
-            }
-        }
-        if (history.isNotEmpty() && !incognito) {
-            item { SectionTitle("Actividad local") }
-            items(history.take(10), key = { "history-${it.videoId}" }) { entry ->
-                val summary = VideoSummary(
-                    id = entry.videoId,
-                    title = entry.title,
-                    channelName = entry.channelName,
-                    channelId = null,
-                    channelUrl = null,
-                    thumbnailUrl = entry.thumbnailUrl,
-                    durationMs = entry.durationMs,
-                )
-                VideoListItem(video = summary, onClick = { onVideoClick(summary) })
-            }
         }
     }
 }
 
 @Composable
-private fun TrendingTab(
-    videos: List<VideoSummary>,
-    loading: Boolean,
-    error: String?,
+private fun TrendingContent(
+    state: HomeUiState,
     onVideoClick: (VideoSummary) -> Unit,
     onRetry: () -> Unit,
 ) {
     when {
-        loading && videos.isEmpty() -> LoadingRow()
-        error != null && videos.isEmpty() -> ErrorRow(error, onRetry)
-        videos.isEmpty() -> EmptyState(
+        state.trendingLoading && state.trending.isEmpty() -> LoadingRow()
+        state.trendingError != null && state.trending.isEmpty() -> ErrorRow(state.trendingError, onRetry)
+        state.trending.isEmpty() -> EmptyState(
             title = "Sin tendencias",
             body = "No hay resultados disponibles en este momento.",
         )
 
         else -> LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            items(videos, key = { it.id }) { video ->
+            items(state.trending, key = { "trending-${it.id}" }) { video ->
                 VideoCard(video = video, onClick = { onVideoClick(video) })
             }
         }

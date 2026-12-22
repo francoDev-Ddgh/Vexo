@@ -60,16 +60,38 @@ class NewPipeStreamProvider(
     }
 
     override suspend fun trending(): List<VideoSummary> = withContext(ioDispatcher) {
-        val kioskItems = try {
-            val kiosk = service.kioskList.defaultKioskExtractor
-            kiosk.fetchPage()
-            kiosk.initialPage.items.filterIsInstance<StreamInfoItem>().map { it.toSummary() }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
+        val combined = linkedMapOf<String, VideoSummary>()
+        val kioskIds = try {
+            service.kioskList.availableKiosks.toList()
         } catch (_: Exception) {
-            null
+            emptyList()
         }
-        kioskItems ?: search("tendencias").videos
+        val orderedKiosks = kioskIds.sortedBy { id ->
+            when {
+                id.equals("Trending", ignoreCase = true) -> 0
+                id.contains("music", ignoreCase = true) -> 1
+                id.contains("gaming", ignoreCase = true) -> 2
+                id.contains("live", ignoreCase = true) -> 3
+                id.contains("movies", ignoreCase = true) -> 4
+                else -> 5
+            }
+        }
+        for (kioskId in orderedKiosks) {
+            if (combined.size >= TRENDING_TARGET) break
+            try {
+                val kiosk = service.kioskList.getExtractorById(kioskId, null)
+                kiosk.fetchPage()
+                kiosk.initialPage.items
+                    .filterIsInstance<StreamInfoItem>()
+                    .map { it.toSummary() }
+                    .forEach { video -> if (video.id.isNotBlank()) combined.putIfAbsent(video.id, video) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Some kiosks can be unavailable or region-blocked; try the next one.
+            }
+        }
+        if (combined.isEmpty()) search("tendencias").videos else combined.values.toList()
     }
 
     override suspend fun channel(channelUrl: String, pageToken: String?): ChannelPage {
@@ -254,6 +276,7 @@ class NewPipeStreamProvider(
     }
 
     private companion object {
+        const val TRENDING_TARGET = 60
         val INIT_LOCK = Any()
 
         @Volatile
