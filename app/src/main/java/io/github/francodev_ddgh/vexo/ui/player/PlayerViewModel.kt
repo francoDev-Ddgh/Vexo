@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.francodev_ddgh.vexo.data.db.entity.DislikeEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.LikeEntity
+import io.github.francodev_ddgh.vexo.data.db.entity.SavedEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SubscriptionEntity
 import io.github.francodev_ddgh.vexo.di.AppContainer
 import io.github.francodev_ddgh.vexo.extractor.AudioTrackOption
@@ -36,6 +37,7 @@ data class PlayerScreenState(
     val liked: Boolean = false,
     val disliked: Boolean = false,
     val subscribed: Boolean = false,
+    val saved: Boolean = false,
     val relatedMode: RelatedMode = RelatedMode.FOR_YOU,
     val related: List<VideoSummary> = emptyList(),
     val relatedLoading: Boolean = false,
@@ -97,6 +99,7 @@ class PlayerViewModel(
                 if (play) connection.playNow(resolved, startPositionMs = startPositionMs)
                 val like = repository.findLike(videoId)
                 val dislike = repository.findDislike(videoId)
+                val saved = repository.findSaved(videoId)
                 val subscription = loaded.channelId?.let { repository.findSubscription(it) }
                 _state.update {
                     it.copy(
@@ -105,6 +108,7 @@ class PlayerViewModel(
                         liked = like != null,
                         disliked = dislike != null,
                         subscribed = subscription != null,
+                        saved = saved != null,
                         related = loaded.related.filterNot { video -> video.id == videoId },
                         selectedHeight = preferences.preferredHeight,
                         selectedLanguage = preferences.preferredAudioLanguage,
@@ -184,8 +188,28 @@ class PlayerViewModel(
         }
     }
 
-    fun toggleSubscription() {
+    fun toggleSaved() {
         val current = details ?: return
+        if (container.incognito.isEnabled) {
+            _state.update { it.copy(message = "No disponible en modo incógnito.") }
+            return
+        }
+        viewModelScope.launch {
+            val active = repository.toggleSaved(
+                SavedEntity(
+                    videoId = current.id,
+                    title = current.title,
+                    channelName = current.channelName,
+                    thumbnailUrl = current.thumbnailUrl,
+                    durationMs = current.durationMs,
+                    savedAt = System.currentTimeMillis(),
+                ),
+            )
+            _state.update { it.copy(saved = active) }
+        }
+    }
+
+    fun toggleSubscription() {        val current = details ?: return
         if (container.incognito.isEnabled) {
             _state.update { it.copy(message = "No disponible en modo incógnito.") }
             return
@@ -292,6 +316,7 @@ class PlayerViewModel(
             details = loaded
             val like = repository.findLike(mediaId)
             val dislike = repository.findDislike(mediaId)
+            val saved = repository.findSaved(mediaId)
             val subscription = loaded.channelId?.let { repository.findSubscription(it) }
             _state.update {
                 it.copy(
@@ -302,6 +327,7 @@ class PlayerViewModel(
                     liked = like != null,
                     disliked = dislike != null,
                     subscribed = subscription != null,
+                    saved = saved != null,
                     related = loaded.related.filterNot { video -> video.id == mediaId },
                 )
             }

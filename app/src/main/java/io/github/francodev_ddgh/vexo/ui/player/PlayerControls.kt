@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.QueueMusic
@@ -83,6 +85,8 @@ fun PlayerVideoArea(
     onLanguageClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onQueueClick: () -> Unit,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
@@ -108,8 +112,15 @@ fun PlayerVideoArea(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
+            .then(
+                if (fullscreen) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                },
+            )
             .background(Color.Black),
     ) {
         if (controller != null && !LocalInPictureInPicture.current) {
@@ -263,6 +274,21 @@ fun PlayerVideoArea(
                             }
                             IconButton(onClick = onQueueClick) {
                                 Icon(Icons.Outlined.QueueMusic, "Cola", tint = Color.White)
+                            }
+                            IconButton(onClick = onToggleFullscreen) {
+                                Icon(
+                                    imageVector = if (fullscreen) {
+                                        Icons.Outlined.FullscreenExit
+                                    } else {
+                                        Icons.Outlined.Fullscreen
+                                    },
+                                    contentDescription = if (fullscreen) {
+                                        "Salir de pantalla completa"
+                                    } else {
+                                        "Pantalla completa"
+                                    },
+                                    tint = Color.White,
+                                )
                             }
                         }
                     }

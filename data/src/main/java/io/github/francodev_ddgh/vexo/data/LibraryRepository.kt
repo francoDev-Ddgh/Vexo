@@ -5,6 +5,7 @@ import io.github.francodev_ddgh.vexo.data.db.VexoDatabase
 import io.github.francodev_ddgh.vexo.data.db.entity.DislikeEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.HistoryEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.LikeEntity
+import io.github.francodev_ddgh.vexo.data.db.entity.SavedEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SearchHistoryEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SubscriptionEntity
 import kotlinx.coroutines.flow.Flow
@@ -21,12 +22,14 @@ class LibraryRepository(
     private val reactionDao = database.reactionDao()
     private val subscriptionDao = database.subscriptionDao()
     private val searchDao = database.searchHistoryDao()
+    private val savedDao = database.savedDao()
 
     val history: Flow<List<HistoryEntity>> = historyDao.observeAll()
     val likes: Flow<List<LikeEntity>> = reactionDao.observeLikes()
     val dislikes: Flow<List<DislikeEntity>> = reactionDao.observeDislikes()
     val subscriptions: Flow<List<SubscriptionEntity>> = subscriptionDao.observeAll()
     val recentSearches: Flow<List<SearchHistoryEntity>> = searchDao.observeRecent(20)
+    val saved: Flow<List<SavedEntity>> = savedDao.observeAll()
 
     suspend fun recordWatch(item: HistoryEntity, now: Long = System.currentTimeMillis()) {
         if (!tracking.canRecord(TrackedList.HISTORY, incognito)) return
@@ -89,6 +92,25 @@ class LibraryRepository(
     suspend fun clearLikes() = reactionDao.clearLikes()
 
     suspend fun clearDislikes() = reactionDao.clearDislikes()
+
+    suspend fun findSaved(videoId: String): SavedEntity? = savedDao.find(videoId)
+
+    /** Returns true when the item is saved afterwards, false when removed or blocked. */
+    suspend fun toggleSaved(item: SavedEntity): Boolean {
+        if (incognito.isEnabled) return false
+        return database.withTransaction {
+            val existing = savedDao.find(item.videoId)
+            if (existing != null) {
+                savedDao.deleteById(item.videoId)
+                false
+            } else {
+                savedDao.upsert(item)
+                true
+            }
+        }
+    }
+
+    suspend fun clearSaved() = savedDao.clear()
 
     /** Returns true when subscribed afterwards. */
     suspend fun toggleSubscription(item: SubscriptionEntity): Boolean {

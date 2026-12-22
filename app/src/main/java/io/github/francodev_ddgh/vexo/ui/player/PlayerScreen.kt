@@ -1,9 +1,12 @@
 package io.github.francodev_ddgh.vexo.ui.player
 
+import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,13 +19,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AssistChip
@@ -36,18 +41,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,7 +68,11 @@ import io.github.francodev_ddgh.vexo.playback.PlaybackConnection
 import io.github.francodev_ddgh.vexo.playback.PlayerUiState
 import io.github.francodev_ddgh.vexo.ui.components.EmptyState
 import io.github.francodev_ddgh.vexo.ui.components.ErrorRow
-import io.github.francodev_ddgh.vexo.ui.components.VideoListItem
+import io.github.francodev_ddgh.vexo.ui.components.SectionTitle
+import io.github.francodev_ddgh.vexo.ui.components.VexoAsyncImage
+import io.github.francodev_ddgh.vexo.ui.components.VideoCard
+import io.github.francodev_ddgh.vexo.ui.util.formatCount
+import io.github.francodev_ddgh.vexo.ui.util.formatPosition
 
 private enum class PlayerSheet { QUALITY, LANGUAGE, SPEED, QUEUE }
 
@@ -89,6 +100,10 @@ fun PlayerScreen(
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var autoplay by remember { mutableStateOf(container.playbackPreferences.autoplay) }
     var audioOnly by remember { mutableStateOf(container.playbackPreferences.audioOnly) }
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    BackHandler(enabled = fullscreen) { fullscreen = false }
 
     Column(Modifier.fillMaxSize()) {
         PlayerVideoArea(
@@ -97,7 +112,7 @@ fun PlayerScreen(
             title = state.details?.title,
             durationMs = state.details?.durationMs ?: 0L,
             loading = state.loading || !playback.connected,
-            onBack = onBack,
+            onBack = { if (fullscreen) fullscreen = false else onBack() },
             onEnterPictureInPicture = onEnterPictureInPicture,
             onTogglePlayPause = connection::togglePlayPause,
             onSeek = connection::seekTo,
@@ -108,167 +123,191 @@ fun PlayerScreen(
             onLanguageClick = { sheet = PlayerSheet.LANGUAGE },
             onSpeedClick = { sheet = PlayerSheet.SPEED },
             onQueueClick = { sheet = PlayerSheet.QUEUE },
+            fullscreen = fullscreen,
+            onToggleFullscreen = { fullscreen = !fullscreen },
         )
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                bottom = 24.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            state.error?.let { error ->
-                item { ErrorRow(error, onRetry = { viewModel.load(videoId) }) }
-            }
-
-            state.details?.let { details ->
-                item {
-                    Text(
-                        text = details.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+        if (!fullscreen) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                state.error?.let { error ->
+                    item { ErrorRow(error, onRetry = { viewModel.load(videoId) }) }
                 }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+
+                state.details?.let { details ->
+                    item {
                         Text(
-                            text = details.channelName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    details.channelUrl?.let(onChannelClick)
-                                },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = details.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        if (state.subscribed) {
-                            OutlinedButton(onClick = viewModel::toggleSubscription) {
-                                Text("Suscrito")
-                            }
-                        } else {
-                            Button(onClick = viewModel::toggleSubscription) {
-                                Text("Suscribirse")
-                            }
-                        }
                     }
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = state.liked,
-                        onClick = viewModel::toggleLike,
-                        label = { Text("Me gusta") },
-                        leadingIcon = { Icon(Icons.Outlined.ThumbUp, contentDescription = null) },
-                    )
-                    FilterChip(
-                        selected = state.disliked,
-                        onClick = viewModel::toggleDislike,
-                        label = { Text("No me gusta") },
-                        leadingIcon = { Icon(Icons.Outlined.ThumbDown, contentDescription = null) },
-                    )
-                    AssistChip(
-                        onClick = { sheet = PlayerSheet.QUEUE },
-                        label = { Text("Cola (${playback.queue.size})") },
-                        leadingIcon = { Icon(Icons.Outlined.QueueMusic, contentDescription = null) },
-                    )
-                }
-            }
-
-            state.message?.let { message ->
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    item {
                         Text(
-                            text = message,
+                            text = listOfNotNull(
+                                details.viewCount?.let { "${formatCount(it)} vistas" },
+                                details.uploadDateText,
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = viewModel::clearMessage) { Text("Cerrar") }
-                    }
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = autoplay,
-                        onClick = {
-                            autoplay = !autoplay
-                            container.playbackPreferences.autoplay = autoplay
-                        },
-                        label = { Text("Autoplay") },
-                    )
-                    FilterChip(
-                        selected = audioOnly,
-                        onClick = {
-                            audioOnly = !audioOnly
-                            container.playbackPreferences.audioOnly = audioOnly
-                        },
-                        label = { Text("Solo audio") },
-                        leadingIcon = { Icon(Icons.Outlined.Headphones, contentDescription = null) },
-                    )
-                    AssistChip(
-                        onClick = onEnterPictureInPicture,
-                        enabled = !audioOnly,
-                        label = { Text("PIP") },
-                        leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null) },
-                    )
-                }
-            }
-
-            item {
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    RelatedMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = state.relatedMode == mode,
-                            onClick = { viewModel.loadRelated(mode) },
-                            label = { Text(mode.label) },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            VexoAsyncImage(
+                                url = details.channelAvatarUrl,
+                                contentDescription = details.channelName,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = details.channelName,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { details.channelUrl?.let(onChannelClick) },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (state.subscribed) {
+                                OutlinedButton(
+                                    onClick = viewModel::toggleSubscription,
+                                    shape = CircleShape,
+                                ) { Text("Suscrito") }
+                            } else {
+                                Button(
+                                    onClick = viewModel::toggleSubscription,
+                                    shape = CircleShape,
+                                ) { Text("Suscribirse") }
+                            }
+                        }
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ActionPill(
+                                icon = Icons.Outlined.ThumbUp,
+                                label = if (state.liked) "Te gusta" else "Me gusta",
+                                selected = state.liked,
+                                onClick = viewModel::toggleLike,
+                            )
+                            ActionPill(
+                                icon = Icons.Outlined.ThumbDown,
+                                label = if (state.disliked) "No te gusta" else "No me gusta",
+                                selected = state.disliked,
+                                onClick = viewModel::toggleDislike,
+                            )
+                            ActionPill(
+                                icon = Icons.Outlined.Share,
+                                label = "Compartir",
+                                onClick = {
+                                    val id = details.id
+                                    val url = "https://www.youtube.com/watch?v=$id"
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, url)
+                                            },
+                                            "Compartir video",
+                                        ),
+                                    )
+                                },
+                            )
+                            ActionPill(
+                                icon = if (state.saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkAdd,
+                                label = if (state.saved) "Guardado" else "Guardar",
+                                selected = state.saved,
+                                onClick = viewModel::toggleSaved,
+                            )
+                            ActionPill(
+                                icon = Icons.Outlined.QueueMusic,
+                                label = "Cola",
+                                onClick = { sheet = PlayerSheet.QUEUE },
+                            )
+                        }
+                    }
                 }
-            }
 
-            if (state.relatedLoading) {
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
+                        FilterChip(
+                            selected = autoplay,
+                            onClick = {
+                                autoplay = !autoplay
+                                container.playbackPreferences.autoplay = autoplay
+                            },
+                            label = { Text("Autoplay") },
+                        )
+                        FilterChip(
+                            selected = audioOnly,
+                            onClick = {
+                                audioOnly = !audioOnly
+                                container.playbackPreferences.audioOnly = audioOnly
+                            },
+                            label = { Text("Solo audio") },
+                            leadingIcon = { Icon(Icons.Outlined.Headphones, contentDescription = null) },
+                        )
                     }
                 }
-            }
 
-            items(state.related, key = { "related-${it.id}" }) { video ->
-                VideoListItem(
-                    video = video,
-                    onClick = { onVideoClick(video) },
-                    trailing = {
-                        IconButton(onClick = { viewModel.enqueue(video) }) {
-                            Icon(Icons.Outlined.PlaylistAdd, contentDescription = "Añadir a la cola")
+                state.message?.let { message ->
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = viewModel::clearMessage) { Text("Cerrar") }
                         }
-                    },
-                )
+                    }
+                }
+
+                item {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RelatedMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = state.relatedMode == mode,
+                                onClick = { viewModel.loadRelated(mode) },
+                                label = { Text(mode.label) },
+                            )
+                        }
+                    }
+                }
+
+                if (state.relatedLoading) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            CircularProgressIndicator(Modifier.size(24.dp))
+                        }
+                    }
+                }
+
+                items(state.related, key = { "related-${it.id}" }) { video ->
+                    VideoCard(video = video, onClick = { onVideoClick(video) })
+                }
             }
         }
     }
@@ -282,6 +321,38 @@ fun PlayerScreen(
             viewModel = viewModel,
             onDismiss = { sheet = null },
         )
+    }
+}
+
+@Composable
+private fun ActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
@@ -445,9 +516,9 @@ private fun QueueSheet(
                     )
                 }
                 if (item.index != playback.currentIndex) {
-                    TextButton(
-                        onClick = { connection.removeQueueIndex(item.index) },
-                    ) { Text("Quitar") }
+                    TextButton(onClick = { connection.removeQueueIndex(item.index) }) {
+                        Text("Quitar")
+                    }
                 }
             }
         }
