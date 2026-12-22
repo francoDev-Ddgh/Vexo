@@ -6,6 +6,7 @@ import io.github.francodev_ddgh.vexo.data.db.VexoDatabase
 import io.github.francodev_ddgh.vexo.data.db.entity.DislikeEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.HistoryEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.LikeEntity
+import io.github.francodev_ddgh.vexo.data.db.entity.SavedEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SearchHistoryEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SubscriptionEntity
 import kotlinx.serialization.Serializable
@@ -15,7 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 
-enum class BackupList { HISTORY, LIKES, DISLIKES, SUBSCRIPTIONS, SEARCH_HISTORY }
+enum class BackupList { HISTORY, LIKES, DISLIKES, SUBSCRIPTIONS, SEARCH_HISTORY, SAVED }
 
 enum class ImportMode { MERGE, REPLACE }
 
@@ -72,6 +73,11 @@ class BackupRepository(
             BackupList.SEARCH_HISTORY -> json.encodeToJsonElement(
                 ListSerializer(SearchHistoryEntity.serializer()),
                 database.searchHistoryDao().getAll(),
+            )
+
+            BackupList.SAVED -> json.encodeToJsonElement(
+                ListSerializer(SavedEntity.serializer()),
+                database.savedDao().getAll(),
             )
         }
 
@@ -141,6 +147,16 @@ class BackupRepository(
                     )
                     if (mode == ImportMode.REPLACE) database.searchHistoryDao().clear()
                     items.forEach { database.searchHistoryDao().upsert(it) }
+                    items.size
+                }
+
+                BackupList.SAVED -> {
+                    val items = json.decodeFromJsonElement(
+                        ListSerializer(SavedEntity.serializer()),
+                        envelope.records,
+                    )
+                    if (mode == ImportMode.REPLACE) database.savedDao().clear()
+                    items.forEach { database.savedDao().upsert(it) }
                     items.size
                 }
             }

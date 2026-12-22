@@ -49,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,7 +89,7 @@ import io.github.francodev_ddgh.vexo.ui.util.formatPosition
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private enum class PlayerSheet { QUALITY, LANGUAGE, SPEED, QUEUE }
+private enum class PlayerSheet { QUALITY, LANGUAGE, SPEED, QUEUE, SAVE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -280,7 +281,7 @@ fun PlayerScreen(
                                 icon = if (state.saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkAdd,
                                 label = if (state.saved) "Guardado" else "Guardar",
                                 selected = state.saved,
-                                onClick = viewModel::toggleSaved,
+                                onClick = { sheet = PlayerSheet.SAVE },
                             )
                             ActionPill(
                                 icon = Icons.Outlined.QueueMusic,
@@ -428,6 +429,7 @@ private fun PlayerSheetContent(
                 PlayerSheet.LANGUAGE -> LanguageSheet(state, viewModel, onDismiss)
                 PlayerSheet.SPEED -> SpeedSheet(playback.speed, viewModel, onDismiss)
                 PlayerSheet.QUEUE -> QueueSheet(playback, connection, onDismiss)
+                PlayerSheet.SAVE -> SaveSheet(state, viewModel, onDismiss)
             }
         }
     }
@@ -517,6 +519,54 @@ private fun SpeedSheet(
                 onDismiss()
             },
         )
+    }
+}
+
+@Composable
+private fun SaveSheet(
+    state: PlayerScreenState,
+    viewModel: PlayerViewModel,
+    onDismiss: () -> Unit,
+) {
+    val playlists by viewModel.playlists.collectAsState(initial = emptyList())
+    var newName by remember { mutableStateOf("") }
+
+    SheetTitle("Guardar")
+    SheetOption(
+        label = if (state.saved) "Guardados" else "Añadir a Guardados",
+        selected = state.saved,
+        onClick = viewModel::toggleSaved,
+    )
+    playlists.forEach { playlist ->
+        SheetOption(
+            label = playlist.name,
+            selected = false,
+            onClick = {
+                viewModel.addToPlaylist(playlist.id)
+                onDismiss()
+            },
+        )
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            value = newName,
+            onValueChange = { newName = it },
+            label = { Text("Nueva lista") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = {
+                viewModel.createPlaylist(newName)
+                newName = ""
+            },
+            enabled = newName.isNotBlank(),
+        ) { Text("Crear") }
     }
 }
 

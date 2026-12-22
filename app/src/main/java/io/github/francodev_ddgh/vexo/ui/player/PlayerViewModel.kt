@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.francodev_ddgh.vexo.data.db.entity.DislikeEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.LikeEntity
+import io.github.francodev_ddgh.vexo.data.db.entity.PlaylistVideoEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SavedEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SubscriptionEntity
 import io.github.francodev_ddgh.vexo.di.AppContainer
@@ -54,6 +55,8 @@ class PlayerViewModel(
     private val repository = container.libraryRepository
     private val connection = container.playbackConnection
     private val preferences = container.playbackPreferences
+
+    val playlists = repository.playlists
 
     private var details: StreamDetails? = null
     private var currentVideoId: String = initialVideoId
@@ -209,6 +212,44 @@ class PlayerViewModel(
                 ),
             )
             _state.update { it.copy(saved = active) }
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        if (container.incognito.isEnabled) {
+            _state.update { it.copy(message = "No disponible en modo incógnito.") }
+            return
+        }
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val id = repository.createPlaylist(name)
+            _state.update {
+                it.copy(message = if (id > 0) "Lista creada." else "No se pudo crear la lista.")
+            }
+        }
+    }
+
+    fun addToPlaylist(playlistId: Long) {
+        val current = details ?: return
+        if (container.incognito.isEnabled) {
+            _state.update { it.copy(message = "No disponible en modo incógnito.") }
+            return
+        }
+        viewModelScope.launch {
+            val added = repository.addToPlaylist(
+                PlaylistVideoEntity(
+                    playlistId = playlistId,
+                    videoId = current.id,
+                    title = current.title,
+                    channelName = current.channelName,
+                    thumbnailUrl = current.thumbnailUrl,
+                    durationMs = current.durationMs,
+                    addedAt = System.currentTimeMillis(),
+                ),
+            )
+            _state.update {
+                it.copy(message = if (added) "Añadido a la lista." else "No se pudo añadir a la lista.")
+            }
         }
     }
 

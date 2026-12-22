@@ -5,6 +5,8 @@ import io.github.francodev_ddgh.vexo.data.db.VexoDatabase
 import io.github.francodev_ddgh.vexo.data.db.entity.DislikeEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.HistoryEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.LikeEntity
+import io.github.francodev_ddgh.vexo.data.db.entity.PlaylistEntity
+import io.github.francodev_ddgh.vexo.data.db.entity.PlaylistVideoEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SavedEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SearchHistoryEntity
 import io.github.francodev_ddgh.vexo.data.db.entity.SubscriptionEntity
@@ -23,6 +25,7 @@ class LibraryRepository(
     private val subscriptionDao = database.subscriptionDao()
     private val searchDao = database.searchHistoryDao()
     private val savedDao = database.savedDao()
+    private val playlistDao = database.playlistDao()
 
     val history: Flow<List<HistoryEntity>> = historyDao.observeAll()
     val likes: Flow<List<LikeEntity>> = reactionDao.observeLikes()
@@ -30,6 +33,7 @@ class LibraryRepository(
     val subscriptions: Flow<List<SubscriptionEntity>> = subscriptionDao.observeAll()
     val recentSearches: Flow<List<SearchHistoryEntity>> = searchDao.observeRecent(20)
     val saved: Flow<List<SavedEntity>> = savedDao.observeAll()
+    val playlists: Flow<List<PlaylistEntity>> = playlistDao.observePlaylists()
 
     suspend fun recordWatch(item: HistoryEntity, now: Long = System.currentTimeMillis()) {
         if (!tracking.canRecord(TrackedList.HISTORY, incognito)) return
@@ -111,6 +115,32 @@ class LibraryRepository(
     }
 
     suspend fun clearSaved() = savedDao.clear()
+
+    fun playlistVideos(playlistId: Long): Flow<List<PlaylistVideoEntity>> =
+        playlistDao.observeVideos(playlistId)
+
+    suspend fun createPlaylist(name: String, now: Long = System.currentTimeMillis()): Long {
+        if (incognito.isEnabled) return 0L
+        val clean = name.trim()
+        if (clean.isEmpty()) return 0L
+        return playlistDao.insertPlaylist(PlaylistEntity(name = clean, createdAt = now))
+    }
+
+    suspend fun deletePlaylist(playlistId: Long) {
+        if (incognito.isEnabled) return
+        playlistDao.deletePlaylist(playlistId)
+    }
+
+    suspend fun addToPlaylist(item: PlaylistVideoEntity): Boolean {
+        if (incognito.isEnabled) return false
+        playlistDao.upsertVideo(item)
+        return true
+    }
+
+    suspend fun removeFromPlaylist(playlistId: Long, videoId: String) {
+        if (incognito.isEnabled) return
+        playlistDao.removeVideo(playlistId, videoId)
+    }
 
     /** Returns true when subscribed afterwards. */
     suspend fun toggleSubscription(item: SubscriptionEntity): Boolean {
